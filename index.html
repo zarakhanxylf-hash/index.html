@@ -390,12 +390,12 @@
     
 
     const CAR_LIST = {
-      supra: { name: "GR Supra Adro", url: "https://huggingface.co/datasets/zaeamlh/Map/resolve/main/2025_toyota_gr_supra_adro_widebody_kit.glb", rotY: Math.PI, scaleLen: 8.5, color: 0xf97316, baseHz: 68, turboHz: 260 },
-      nissan: { name: "Veilside Nissan Z", url: "https://huggingface.co/datasets/zaeamlh/Map/resolve/main/2023_veilside_hans_nissan_z_rz34_ffz400.glb", rotY: Math.PI, scaleLen: 8.5, color: 0x3b82f6, baseHz: 62, turboHz: 290 },
-      ferrari: { name: "Ferrari FXX-K", url: "https://huggingface.co/datasets/zaeamlh/Map/resolve/main/lego_technic_ferrari_fxx_k_42212.glb", rotY: Math.PI, scaleLen: 9.0, color: 0xef4444, baseHz: 95, turboHz: 340 },
-      cybertruck: { name: "Tesla Cybertruck", url: "https://raw.githubusercontent.com/zarakhanxylf-hash/New-model-map-charector-/main/tesla_cybertruck_foundation_series_2024.glb", rotY: Math.PI, scaleLen: 9.2, color: 0x94a3b8, baseHz: 55, turboHz: 310 },
+      supra: { name: "GR Supra Adro", url: "https://huggingface.co/datasets/zaeamlh/Map/resolve/main/2025_toyota_gr_supra_adro_widebody_kit.glb", rotY: Math.PI, scaleLen: 12.5, color: 0xf97316, baseHz: 68, turboHz: 260 },
+      nissan: { name: "Veilside Nissan Z", url: "https://huggingface.co/datasets/zaeamlh/Map/resolve/main/2023_veilside_hans_nissan_z_rz34_ffz400.glb", rotY: Math.PI, scaleLen: 12.5, color: 0x3b82f6, baseHz: 62, turboHz: 290 },
+      ferrari: { name: "Ferrari FXX-K", url: "https://huggingface.co/datasets/zaeamlh/Map/resolve/main/lego_technic_ferrari_fxx_k_42212.glb", rotY: Math.PI, scaleLen: 12.0, color: 0xef4444, baseHz: 95, turboHz: 340 },
+      cybertruck: { name: "Tesla Cybertruck", url: "https://raw.githubusercontent.com/zarakhanxylf-hash/New-model-map-charector-/main/tesla_cybertruck_foundation_series_2024.glb", rotY: Math.PI, scaleLen: 12.5, color: 0x94a3b8, baseHz: 55, turboHz: 310 },
       corvette: { name: "Corvette C1", url: "https://raw.githubusercontent.com/zarakhanxylf-hash/New-model-map-charector-/main/1960_chevrolet_corvette_c1.glb", rotY: Math.PI, scaleLen: 8.5, color: 0xeab308, baseHz: 75, turboHz: 240 },
-      police_van: { name: "Police Transporter", url: "https://raw.githubusercontent.com/zarakhanxylf-hash/New-model-map-charector-/main/Police_car_-_belgian_vw_transporter.glb", rotY: Math.PI, scaleLen: 9.0, color: 0x0ea5e9, baseHz: 60, turboHz: 220 }
+      police_van: { name: "Police Transporter", url: "https://raw.githubusercontent.com/zarakhanxylf-hash/New-model-map-charector-/main/Police_car_-_belgian_vw_transporter.glb", rotY: Math.PI, scaleLen: 12.5, color: 0x0ea5e9, baseHz: 60, turboHz: 220 }
     };
 
     let activeCarKey = 'supra';
@@ -788,21 +788,35 @@
     function findSafeRoad(mapObj) {
       const box = new THREE.Box3().setFromObject(mapObj), c = new THREE.Vector3(); box.getCenter(c);
       const maxR = Math.min(360, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.45);
+      let bestPos = null;
+      let lowestRoadY = Infinity;
+
       for (let r = 0; r <= maxR; r += 20) {
         for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
           _vOrigin.set(c.x + Math.cos(a) * r, box.max.y + 80, c.z + Math.sin(a) * r);
-          raycaster.set(_vOrigin, downDir); raycaster.far = (box.max.y - box.min.y) + 180;
+          raycaster.set(_vOrigin, downDir);
+          raycaster.far = (box.max.y - box.min.y) + 180;
           const hits = raycaster.intersectObjects(mapMeshes, false);
           for (const h of hits) {
             const n = (h.object.name || '').toLowerCase();
             if (n.includes('road') || n.includes('asphalt') || n.includes('street') || n.includes('ground')) {
-              car.position.set(_vOrigin.x, h.point.y + 0.16, _vOrigin.z); return;
+              if (h.point.y < lowestRoadY) {
+                lowestRoadY = h.point.y;
+                bestPos = { x: _vOrigin.x, y: h.point.y + 0.25, z: _vOrigin.z };
+              }
             }
           }
         }
       }
-      car.position.set(c.x, c.y + 20, c.z); snapToGround(car, true);
+
+      if (bestPos) {
+        car.position.set(bestPos.x, bestPos.y, bestPos.z);
+      } else {
+        car.position.set(c.x, box.min.y + 2, c.z);
+        snapToGround(car, true);
+      }
     }
+    
 
     function snapToGround(obj, forceSnap = false) {
       if (mapMeshes.length === 0) return;
